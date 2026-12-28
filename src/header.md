@@ -5,6 +5,3 @@
 — [Markdown cheatsheet](cheatsheet.md) 
 — [about](about.md) 
 </menu>
-<a href="/cheatsheet">cheatsheet</a>
-<a href="/cheatsheet.html">cheatsheet.html</a>
-diti
