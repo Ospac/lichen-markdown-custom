@@ -20,6 +20,4 @@
 1. 저장소의 **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 설정
 2. 변경사항을 `main` 브랜치에 push
 
-
-
 [MIT License](LICENSE)
