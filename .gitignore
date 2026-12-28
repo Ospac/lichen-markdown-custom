@@ -1,8 +1,13 @@
 .DS_Store
 .idea
+.memo
 run.sh
 /src/dist
 /dist
+/.update-backups/
+/.update-temp-*
+/.cms-candidate-*
+/.cms-previous-*
 src/update/bak
 www
 manifest

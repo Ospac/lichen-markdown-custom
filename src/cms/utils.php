@@ -47,11 +47,39 @@ function escape_html($value)
  * Point rendered links at the HTML files produced for Markdown pages.
  * CMS routes keep their Markdown path because it identifies the file to edit.
  */
-function rewrite_markdown_links($html)
+function normalize_site_path($path)
+{
+    $segments = [];
+    foreach (explode('/', str_replace('\\', '/', $path)) as $segment) {
+        if ($segment === '' || $segment === '.') {
+            continue;
+        }
+        if ($segment === '..') {
+            array_pop($segments);
+            continue;
+        }
+        $segments[] = $segment;
+    }
+
+    return '/' . implode('/', $segments);
+}
+
+function markdown_path_to_public_url($path)
+{
+    $path = normalize_site_path($path);
+    if (strtolower(basename($path)) === 'index.md') {
+        $directory = str_replace('\\', '/', dirname($path));
+        return $directory === '/' ? '/' : rtrim($directory, '/') . '/';
+    }
+
+    return preg_replace('/\.md$/i', '.html', $path);
+}
+
+function rewrite_markdown_links($html, $sourcePath)
 {
     return preg_replace_callback(
         '/(<a\b[^>]*\bhref\s*=\s*)(["\'])(.*?)\2/is',
-        function ($matches) {
+        function ($matches) use ($sourcePath) {
             $url = $matches[3];
 
             if ($url === ''
@@ -66,7 +94,14 @@ function rewrite_markdown_links($html)
                 return $matches[0];
             }
 
-            $rewritten = substr($path, 0, -3) . '.html' . substr($url, $suffixPosition);
+            if (str_starts_with($path, '/')) {
+                $resolvedPath = $path;
+            } else {
+                $resolvedPath = dirname($sourcePath) . '/' . $path;
+            }
+
+            $rewritten = markdown_path_to_public_url($resolvedPath)
+                . substr($url, $suffixPosition);
             return $matches[1] . $matches[2] . $rewritten . $matches[2];
         },
         $html
@@ -104,7 +139,7 @@ function render_func($path, $ext, $_src = "")
     // Render the source after removing optional page frontmatter.
     if ($ext === "md") {
         [$page, $source] = parse_frontmatter(stream_get_contents($_src));
-        $body = markdown_to_html($source);
+        $body = rewrite_markdown_links(markdown_to_html($source), $path);
     } else if ($ext === "html" || $ext === "htm") {
         //Source is HTML anyway
         $body = stream_get_contents($_src);
@@ -136,13 +171,18 @@ function render_func($path, $ext, $_src = "")
         $footer = render_flexible_layout("footer.md", $path);
     }
 
-    $title = (string) ($page['title'] ?? '');
+    $title = ($page['title'] ?? '') !== ''
+        ? escape_html($page['title'])
+        : null;
+    $description = ($page['description'] ?? '') !== ''
+        ? escape_html($page['description'])
+        : null;
     $layoutPath = resolve_layout($page);
 
     ob_start();
     include $layoutPath;
     $output = ob_get_clean();
-    return rewrite_markdown_links($output);
+    return $output;
 }
 
 /*
@@ -248,12 +288,14 @@ function delTree($dir)
     return rmdir($dir);
 }
 
-function render_file($path)
+function render_file($path, $sourcePath = null)
 {
     $src = fopen($path, 'r');
     $rendered = markdown_to_html($src);
     fclose($src);
-    return $rendered;
+    return $sourcePath === null
+        ? $rendered
+        : rewrite_markdown_links($rendered, $sourcePath);
 }
 /*
  *  Recursively look for $fileName to render in $targetURI dir. If not found in $targetURI dir, then look in parent folder(s).
@@ -264,7 +306,7 @@ function render_flexible_layout($fileName, $targetURI){
     $parent = dirname($targetURI);
     $filePath = SRC_DIR . $parent . "/" . $fileName;
     if (file_exists($filePath)) {
-        return render_file($filePath);
+        return render_file($filePath, $parent . "/" . $fileName);
     }
     elseif ($parent == "/"){
         return "";
