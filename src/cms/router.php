@@ -17,26 +17,40 @@ if ($requestUri === '/' || substr($requestUri, -1) === '/') {
         return true;
     }
 
-    // check for /dist/index.html or /dist/subfolder/index.html
-    $distHtml = DIST_DIR . $requestUri . 'index.html';
-    if (file_exists($distHtml)) {
-        readfile($distHtml); // Serve the cached index.html file
-        return true;
-    }
-
     // check for /index.md or /subfolder/index.md
     $relPath = $requestUri . 'index.md';
     $indexMarkdown = SRC_DIR . $relPath;
     if (file_exists($indexMarkdown)) {
         // handle this route later as /cms/render.php/file.md
         $requestedFile = "/cms/render.php" . $relPath;
+    } else {
+        // only fall back to the built page when there is no source page
+        $distHtml = DIST_DIR . $requestUri . 'index.html';
+        if (file_exists($distHtml)) {
+            readfile($distHtml);
+            return true;
+        }
     }
 }
 
-// if the request file exists, then serve it as it is
-// (this is for all files that are not .php or .md)
+// Serve static source files directly, but render Markdown on every request so
+// edits are immediately visible while using the development server.
 if (file_exists($filePath) && is_file($filePath)) {
-    return false;
+    $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+    if ($ext === 'md') {
+        $requestedFile = "/cms/render.php" . $requestUri;
+    } else {
+        return false;
+    }
+} else if (strtolower(pathinfo($requestUri, PATHINFO_EXTENSION)) === 'html') {
+    // Match the public build URL while still rendering from the Markdown source.
+    $markdownPath = preg_replace('/\.html$/i', '.md', $requestUri);
+    if (file_exists(SRC_DIR . $markdownPath)) {
+        $requestedFile = "/cms/render.php" . $markdownPath;
+    } else if (file_exists(DIST_DIR . $requestUri)) {
+        readfile(DIST_DIR . $requestUri);
+        return true;
+    }
 }
 
 // if the requested file doesn't contain .php
@@ -49,18 +63,18 @@ if (!preg_match('/\.php/' , $requestedFile)) {
         return true;
     }
 
-    // then try dist/file.html
-    $htmlFile = DIST_DIR . $requestedFile . '.html';
-    if (file_exists($htmlFile)) {
-        readfile($htmlFile);  // serve directly if found
-        return true;
-    }
-
     // then try file.md, and pass to render.php if found
     $markdownFile = SRC_DIR . '/' . $requestedFile . '.md';
     if (file_exists($markdownFile)) {
         // handle this route later as /cms/render.php?file.md
         $requestedFile = "/cms/render.php/" . $requestedFile . '.md';
+    } else {
+        // use dist only when there is no corresponding source file
+        $htmlFile = DIST_DIR . '/' . $requestedFile . '.html';
+        if (file_exists($htmlFile)) {
+            readfile($htmlFile);
+            return true;
+        }
     }
 }
 

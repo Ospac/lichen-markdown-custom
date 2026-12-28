@@ -43,6 +43,36 @@ function escape_html($value)
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/**
+ * Point rendered links at the HTML files produced for Markdown pages.
+ * CMS routes keep their Markdown path because it identifies the file to edit.
+ */
+function rewrite_markdown_links($html)
+{
+    return preg_replace_callback(
+        '/(<a\b[^>]*\bhref\s*=\s*)(["\'])(.*?)\2/is',
+        function ($matches) {
+            $url = $matches[3];
+
+            if ($url === ''
+                || preg_match('/^(?:[a-z][a-z0-9+.-]*:|\/\/|#|\?)/i', $url)
+                || preg_match('/\.php(?:\/|$)/i', $url)) {
+                return $matches[0];
+            }
+
+            $suffixPosition = strcspn($url, '?#');
+            $path = substr($url, 0, $suffixPosition);
+            if (!preg_match('/\.md$/i', $path)) {
+                return $matches[0];
+            }
+
+            $rewritten = substr($path, 0, -3) . '.html' . substr($url, $suffixPosition);
+            return $matches[1] . $matches[2] . $rewritten . $matches[2];
+        },
+        $html
+    );
+}
+
 function resolve_layout($page)
 {
     $name = $page['layout'] ?? '';
@@ -112,7 +142,7 @@ function render_func($path, $ext, $_src = "")
     ob_start();
     include $layoutPath;
     $output = ob_get_clean();
-    return $output;
+    return rewrite_markdown_links($output);
 }
 
 /*
