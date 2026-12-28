@@ -131,7 +131,7 @@ function resolve_layout($page)
         }
     }
 
-    return LAYOUT_DIR . '/index.php';
+    return LAYOUT_DIR . '/default.php';
 }
 
 
