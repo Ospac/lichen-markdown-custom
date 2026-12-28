@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-REPOSITORY="${LICHEN_UPDATE_REPOSITORY:-Ospac/lichen-markdown}"
+REPOSITORY="${LICHEN_UPDATE_REPOSITORY:-Ospac/lichen-markdown-custom}"
 INSTALL_ROOT="${1:-$(cd "$(dirname "$0")" && pwd)}"
 REQUESTED_VERSION="${2:-}"
 TEMP_DIR=""
